@@ -1,4 +1,4 @@
-# Visual pinguin
+# Visual pinguin (Work in progress)
 
 **A universal, Visual Studio 2022–inspired C#/.NET IDE for Linux**, built with Avalonia 11, AvaloniaEdit, Roslyn and netcoredbg.
 

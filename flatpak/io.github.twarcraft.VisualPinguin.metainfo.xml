@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.twarcraft.VisualPinguin</id>
+  <name>Visual pinguin</name>
+  <summary>Universal Visual Studio 2022-inspired C#/.NET IDE</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Visual pinguin is a desktop C#/.NET IDE for Linux with a Visual Studio 2022-style interface.</p>
+    <p>Features include Roslyn IntelliSense, a code editor with syntax highlighting, Solution Explorer, Git integration, build tools, an integrated terminal and a .NET debugger powered by netcoredbg.</p>
+  </description>
+  <launchable type="desktop-id">io.github.twarcraft.VisualPinguin.desktop</launchable>
+  <url type="homepage">https://github.com/TwarcrafT/visual-pinguin</url>
+  <developer_name>Visual pinguin contributors</developer_name>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Development</category>
+    <category>IDE</category>
+  </categories>
+</component>

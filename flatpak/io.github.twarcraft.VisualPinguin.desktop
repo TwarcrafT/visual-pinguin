@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Visual pinguin
+Comment=Universal Visual Studio 2022-inspired C#/.NET IDE
+Exec=visual-pinguin %F
+Icon=io.github.twarcraft.VisualPinguin
+Terminal=false
+Type=Application
+Categories=Development;IDE;
+StartupNotify=true
+StartupWMClass=VisualPinguin
+MimeType=text/x-csharp;application/xml;

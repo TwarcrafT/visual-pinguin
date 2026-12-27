@@ -141,7 +141,7 @@ public sealed class AddReferenceDialog : DialogWindow
         _sourceFilter = new ComboBox
         {
             Width = 155,
-            ItemsSource = new[] { "All sources", "SCP:SL server", "NuGet package" },
+            ItemsSource = new[] { "All sources", "Managed folder", "NuGet package" },
             SelectedIndex = 0,
             Margin = new Thickness(8, 0, 0, 0),
         };
@@ -317,14 +317,14 @@ public sealed class AddReferenceDialog : DialogWindow
     {
         if (ScpReferenceService.IsManagedFolder(_managedFolder))
         {
-            _bannerText.Text = "SCP:SL server: " + _managedFolder;
+            _bannerText.Text = "Managed folder: " + _managedFolder;
             _banner.Background = Ui.Brush("#1B2A38");
             _banner.BorderBrush = Ui.Brush("#2A4A63");
             _bannerText.Foreground = Ui.Brush("#B8D4EA");
         }
         else
         {
-            _bannerText.Text = "No SCP:SL Managed folder detected. NuGet packages are available; locate the folder manually to add server DLLs.";
+            _bannerText.Text = "No managed DLL folder detected. Use Browse to add DLLs or install NuGet packages.";
             _banner.Background = Ui.Brush("#3A2F1B");
             _banner.BorderBrush = Ui.Brush("#6B5522");
             _bannerText.Foreground = Ui.Brush("#F0D9A0");
@@ -697,7 +697,7 @@ public sealed class AddReferenceDialog : DialogWindow
                 SettingsService.Save(_settings);
                 UpdateBanner();
                 RefreshList();
-                SetStatus(ScpReferenceService.IsManagedFolder(folder) ? "Znaleziono referencje serwera SCP:SL." : "Wybrany folder nie zawiera Assembly-CSharp.dll.", ScpReferenceService.IsManagedFolder(folder) ? Ui.Success : Ui.Warning);
+                SetStatus("Managed folder selected: " + folder, Ui.Success);
             }
         }
         catch (Exception ex)

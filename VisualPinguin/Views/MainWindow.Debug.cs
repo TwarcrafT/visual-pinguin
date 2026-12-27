@@ -249,7 +249,7 @@ public partial class MainWindow
         {
             if (!project.IsConsoleApp || !project.IsNetCoreApp)
             {
-                // SCP:SL plugins (net48) run inside the game server: F5 builds and deploys the DLL.
+                // .NET Framework libraries run inside a host app: F5 builds and copies the DLL to the deploy folder.
                 await BuildAndDeployAsync(project);
                 return;
             }
@@ -765,7 +765,7 @@ public partial class MainWindow
     }
 
     // =====================================================================
-    // SCP:SL plugin build + deploy (net48)
+    // .NET Framework library build + deploy
     // =====================================================================
 
     private string? GetDeployFolder(ProjectInfo project)
@@ -789,7 +789,7 @@ public partial class MainWindow
             return guess;
         }
 
-        var picked = await Dialogs.PickFolderAsync(this, "Select plugin deploy folder (where the SCP:SL server loads plugins)", project.Directory);
+        var picked = await Dialogs.PickFolderAsync(this, "Select deploy folder (where the built DLL should be copied)", project.Directory);
         if (string.IsNullOrWhiteSpace(picked)) return null;
         _settings.ProjectDeployFolders[project.CsprojPath] = picked;
         SettingsService.Save(_settings);

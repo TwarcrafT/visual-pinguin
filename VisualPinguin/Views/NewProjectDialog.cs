@@ -165,11 +165,11 @@ public sealed class NewProjectDialog : DialogWindow
         form.Children.Add(optionsLabel);
         _gitCheck = new CheckBox { Content = "Create a new Git repository (git init, branch main)", IsChecked = true };
         form.Children.Add(_gitCheck);
-        _refsCheck = new CheckBox { Content = "Add SCP:SL server references", IsChecked = true };
+        _refsCheck = new CheckBox { Content = "Add references from managed DLL folder", IsChecked = true };
         form.Children.Add(_refsCheck);
 
         _scpPanel = new StackPanel { Spacing = 6, Margin = new Thickness(0, 4, 0, 0) };
-        _scpPanel.Children.Add(FieldLabel("SCP:SL server Managed folder"));
+        _scpPanel.Children.Add(FieldLabel("Managed DLL folder"));
         var managedRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
         _managedBox = new TextBox { Height = 30, FontSize = 12, Watermark = "…/SCPSL_Data/Managed" };
         _managedBox.Classes.Add("vs");

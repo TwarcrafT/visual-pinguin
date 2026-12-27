@@ -617,7 +617,10 @@ public partial class MainWindow
                         ReferenceKind.Project => ("C#", "#5B2D82"),
                         _ => ("DLL", "#0E639C"),
                     };
-                    var missing = r.Kind == ReferenceKind.Assembly && !string.IsNullOrEmpty(r.HintPath) && !File.Exists(r.HintPath);
+                    var missing = r.Kind == ReferenceKind.Assembly
+                        && !string.IsNullOrEmpty(r.HintPath)
+                        && !r.HintPath.Contains("$(")
+                        && !ProjectService.ReferencePathExists(r.HintPath);
                     rows.Add(new TreeRow
                     {
                         Id = RefRowId(p, r),
@@ -963,8 +966,6 @@ public partial class MainWindow
             case TreeRowKind.DependencyGroup:
                 var depProject = row.Tag as ProjectInfo;
                 Add("Add Reference...", () => _ = ShowAddReferenceDialogAsync(depProject));
-                Add("Add SCP:SL Core References (LabAPI)", () => _ = AddScpCoreRefsAsync(false));
-                Add("Add SCP:SL Core References (Exiled)", () => _ = AddScpCoreRefsAsync(true));
                 Add("Collapse Dependencies", () =>
                 {
                     if (depProject != null)

@@ -763,7 +763,10 @@ public partial class MainWindow
                 content.Children.Add(PropRow("Version", r.Version ?? string.Empty));
                 content.Children.Add(PropRow("Hint path", r.HintPath ?? (r.Kind == ReferenceKind.Package ? "NuGet package (restored by dotnet restore)" : string.Empty), mono: true));
                 if (r.Kind == ReferenceKind.Assembly && !string.IsNullOrEmpty(r.HintPath))
-                    content.Children.Add(PropRow("File exists", File.Exists(r.HintPath) ? "yes" : "NO — file not found", mono: true));
+                {
+                    var exists = r.HintPath.Contains("$(") || ProjectService.ReferencePathExists(r.HintPath);
+                    content.Children.Add(PropRow("File exists", exists ? "yes" : "NO — file not found", mono: true));
+                }
                 if (owner != null)
                     content.Children.Add(PropRow("Project", owner.Name));
                 AddPropButtons(content,

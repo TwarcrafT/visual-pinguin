@@ -31,10 +31,10 @@ public static class ScpReferenceService
 
     private static readonly (string Id, string Version, string Description)[] RecommendedPackages =
     {
-        ("Northwood.LabAPI", "1.1.7", "Oficjalny framework pluginu SCP:SL (LabAPI)"),
-        ("ExMod.Exiled", "9.15.3", "Framework Exiled 9.x dla SCP:SL"),
+        ("Northwood.LabAPI", "1.1.7", "LabAPI framework package"),
+        ("ExMod.Exiled", "9.15.3", "Exiled framework package"),
         ("Newtonsoft.Json", "13.0.4", "Popularna biblioteka JSON"),
-        ("YamlDotNet", "11.0.1", "Parser YAML (używany przez LabAPI)"),
+        ("YamlDotNet", "11.0.1", "YAML parser library"),
         ("Microsoft.NETFramework.ReferenceAssemblies", "1.0.3", "Assembly referencyjne .NET Framework 4.8"),
     };
 
@@ -119,8 +119,8 @@ public static class ScpReferenceService
                     Name = name,
                     Path = file,
                     Version = TryGetVersion(file),
-                    Source = "SCP:SL server",
-                    Description = recommended ? "Zalecana referencja serwera SCP:SL" : "Assembly z folderu Managed serwera",
+                    Source = "Managed folder",
+                    Description = recommended ? "Recommended managed assembly" : "Assembly from managed folder",
                     Recommended = recommended,
                 });
             }

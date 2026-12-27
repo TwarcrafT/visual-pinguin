@@ -272,7 +272,7 @@ public partial class MainWindow
     }
 
     // =====================================================================
-    // Add Reference dialog / SCP:SL core references
+    // Add Reference dialog
     // =====================================================================
 
     private async Task ShowAddReferenceDialogAsync(ProjectInfo? project = null)
@@ -290,12 +290,12 @@ public partial class MainWindow
         async Task<string?> LocateManagedFolderAsync()
         {
             var picked = await Dialogs.PickFolderAsync(this,
-                "Select SCP:SL Managed folder (SCPSL_Data/Managed)",
+                "Select managed DLL folder",
                 ScpReferenceService.IsManagedFolder(managed) ? managed : project.Directory);
             if (string.IsNullOrWhiteSpace(picked)) return null;
             if (!ScpReferenceService.IsManagedFolder(picked))
             {
-                var use = await Dialogs.ConfirmAsync(this, "SCP:SL Managed folder",
+                var use = await Dialogs.ConfirmAsync(this, "Managed folder",
                     $"Folder does not contain Assembly-CSharp.dll:\n{picked}\n\nUse it anyway?",
                     "Use anyway", "Cancel");
                 if (!use) return null;
@@ -335,8 +335,7 @@ public partial class MainWindow
         var project = _solution?.PrimaryProject;
         if (project == null)
         {
-            await Dialogs.MessageAsync(this, exiled ? "SCP:SL Core References (Exiled)" : "SCP:SL Core References (LabAPI)",
-                "Open or create a project first.");
+            await Dialogs.MessageAsync(this, "Add References", "Open or create a project first.");
             return;
         }
 
@@ -345,11 +344,11 @@ public partial class MainWindow
         {
             var hint = _settings.ServerManagedFolder ?? project.Directory;
             managed = await Dialogs.PickFolderAsync(this,
-                "Select SCP:SL server Managed folder (SCPSL_Data/Managed with Assembly-CSharp.dll)", hint);
+                "Select managed DLL folder (containing .dll assemblies)", hint);
             if (string.IsNullOrWhiteSpace(managed)) return;
             if (!ScpReferenceService.IsManagedFolder(managed))
             {
-                var use = await Dialogs.ConfirmAsync(this, "SCP:SL Managed folder",
+                var use = await Dialogs.ConfirmAsync(this, "Managed folder",
                     $"Folder does not contain Assembly-CSharp.dll:\n{managed}\n\nContinue? Missing DLLs will be skipped.",
                     "Continue", "Cancel");
                 if (!use) return;
@@ -360,7 +359,7 @@ public partial class MainWindow
 
         try
         {
-            SetStatus($"Adding SCP:SL references ({(exiled ? "Exiled" : "LabAPI")})...");
+            SetStatus("Adding references from managed folder...");
             var added = await ScpReferenceService.AddCoreReferencesAsync(project, managed, exiled);
             ProjectService.ReloadProject(project);
             _expanded.Add(ProjectRowId(project));
@@ -371,14 +370,14 @@ public partial class MainWindow
             _ = ResetCompletionAsync();
             await RefreshGitAsync();
             var total = project.References.Count(r => r.Kind == ReferenceKind.Assembly);
-            AppendOutput("Build", $"SCP:SL core references ({(exiled ? "Exiled" : "LabAPI")}): added {added} from {managed}. Assemblies in project: {total}.{Environment.NewLine}");
+            AppendOutput("Build", $"Managed references: added {added} from {managed}. Assemblies in project: {total}.{Environment.NewLine}");
             SetStatus(added > 0
-                ? $"Added {added} SCP:SL reference(s) to {project.Name}"
-                : "No new SCP:SL references were added (already present or DLLs missing).");
+                ? $"Added {added} reference(s) to {project.Name}"
+                : "No new references were added (already present or DLLs missing).");
         }
         catch (Exception ex)
         {
-            await Dialogs.MessageAsync(this, "SCP:SL Core References", "Failed to add references:\n" + ex.Message);
+            await Dialogs.MessageAsync(this, "Add References", "Failed to add references:\n" + ex.Message);
         }
     }
 }

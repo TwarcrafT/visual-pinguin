@@ -92,11 +92,11 @@ public sealed class OptionsDialog : DialogWindow
         body.Children.Add(note);
 
         body.Children.Add(SectionHeader("SCP: Secret Laboratory"));
-        body.Children.Add(new TextBlock { Text = "SCP:SL server Managed folder (referencje DLL serwera)", FontSize = 11.5, Foreground = Ui.Brush("#C8C8C8") });
+        body.Children.Add(new TextBlock { Text = "Managed DLL folder (optional, for game/server assemblies)", FontSize = 11.5, Foreground = Ui.Brush("#C8C8C8") });
         var managedRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
         _managedFolder = new TextBox { Text = settings.ServerManagedFolder ?? string.Empty, Height = 30, FontSize = 12 };
         _managedFolder.Classes.Add("vs");
-        _managedFolder.Watermark = "…/SCP Secret Laboratory Dedicated Server/SCPSL_Data/Managed";
+        _managedFolder.Watermark = "Path to a folder containing .dll assemblies";
         managedRow.Children.Add(_managedFolder);
         var browse = Ui.TextButton("Browse...", Icons.OpenFolder, async () =>
         {

@@ -302,6 +302,25 @@ public static class ProjectService
         return Path.GetFullPath(Path.IsPathRooted(v) ? v : Path.Combine(projectDir, v.Replace('\\', Path.DirectorySeparatorChar)));
     }
 
+    public static bool ReferencePathExists(string? hintPath)
+    {
+        if (string.IsNullOrWhiteSpace(hintPath)) return false;
+        if (hintPath.Contains("$(")) return true; // unresolved MSBuild property; cannot verify here
+        try
+        {
+            if (File.Exists(hintPath)) return true;
+            // Case-insensitive fallback for Linux filesystems.
+            var dir = Path.GetDirectoryName(hintPath);
+            var name = Path.GetFileName(hintPath);
+            if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(name) || !Directory.Exists(dir)) return false;
+            return Directory.EnumerateFiles(dir).Any(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static void ReloadProject(ProjectInfo project)
     {
         var fresh = LoadProject(project.CsprojPath);

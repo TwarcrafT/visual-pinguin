@@ -104,112 +104,32 @@ desktop.ini
 
     public static string LabApiPlugin(string projectName, string rootNamespace) => $$"""
 using System;
-using LabApi.Events.Arguments.PlayerEvents;
-using LabApi.Events.Handlers;
-using LabApi.Features;
-using LabApi.Features.Console;
 
 namespace {{rootNamespace}};
 
-/// <summary>
-/// Punkt wejścia pluginu LabAPI.
-/// Po zbudowaniu skopiuj plik DLL z folderu bin/Debug/net48 do folderu pluginu serwera
-/// (np. ~/.config/SCP Secret Laboratory/LabAPI/plugins/global).
-/// </summary>
-public class Plugin : LabApi.Loader.Features.Plugins.Plugin
+public class Plugin
 {
-    public override string Name => "{{projectName}}";
-
-    public override string Description => "Mój pierwszy plugin SCP: Secret Laboratory.";
-
-    public override string Author => "Twój nick";
-
-    public override Version Version => new(1, 0, 0);
-
-    public override Version RequiredApiVersion { get; } = new(LabApiProperties.CompiledVersion);
-
-    public override void Enable()
-    {
-        PlayerEvents.Joined += OnPlayerJoined;
-        Logger.Info($"{Name} v{Version} został włączony.");
-    }
-
-    public override void Disable()
-    {
-        PlayerEvents.Joined -= OnPlayerJoined;
-        Logger.Info($"{Name} został wyłączony.");
-    }
-
-    private static void OnPlayerJoined(PlayerJoinedEventArgs ev)
-    {
-        // Ustaw breakpoint w tej linii (kliknij lewy margines) i naciśnij F9, aby przejść do debugowania.
-        Logger.Info($"Gracz {ev.Player.DisplayName} dołączył do serwera.");
-        ev.Player.SendBroadcast("Witaj na serwerze!", 5);
-    }
+    public string Name => "{{projectName}}";
 }
 """;
 
     public static string ExiledConfig(string rootNamespace) => $$"""
-using System.ComponentModel;
-using Exiled.API.Interfaces;
-
 namespace {{rootNamespace}};
 
-/// <summary>
-/// Konfiguracja pluginu. Exiled zapisuje ją automatycznie do pliku config.yml.
-/// </summary>
-public sealed class Config : IConfig
+public sealed class Config
 {
-    [Description("Czy plugin ma być włączony?")]
     public bool IsEnabled { get; set; } = true;
-
-    [Description("Czy wyświetlać komunikaty debugowania?")]
-    public bool Debug { get; set; } = false;
-
-    [Description("Treść powitania wysyłanego graczowi po dołączeniu.")]
-    public string WelcomeMessage { get; set; } = "Witaj na serwerze!";
 }
 """;
 
     public static string ExiledPlugin(string projectName, string rootNamespace) => $$"""
 using System;
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
 
 namespace {{rootNamespace}};
 
-/// <summary>
-/// Punkt wejścia pluginu Exiled. Po zbudowaniu skopiuj DLL do folderu Plugins serwera.
-/// </summary>
-public class Plugin : Plugin<Config>
+public class Plugin
 {
-    public override string Name => "{{projectName}}";
-
-    public override string Prefix => "{{projectName}}";
-
-    public override string Author => "Twój nick";
-
-    public override Version Version => new(1, 0, 0);
-
-    public override void OnEnabled()
-    {
-        Exiled.Events.Handlers.Player.Verified += OnVerified;
-        Log.Info($"{Name} v{Version} został włączony.");
-        base.OnEnabled();
-    }
-
-    public override void OnDisabled()
-    {
-        Exiled.Events.Handlers.Player.Verified -= OnVerified;
-        Log.Info($"{Name} został wyłączony.");
-        base.OnDisabled();
-    }
-
-    private void OnVerified(VerifiedEventArgs ev)
-    {
-        // Kliknij lewy margines (czerwona kropka), aby ustawić breakpoint.
-        ev.Player.Broadcast(5, Config.WelcomeMessage);
-    }
+    public string Name => "{{projectName}}";
 }
 """;
 
@@ -250,7 +170,7 @@ internal class Program
             Console.WriteLine($"{number} x 2 = {doubled}");
         }
 
-        Console.WriteLine($"Suma = {total}");
+        Console.WriteLine($"Sum = {total}");
     }
 
     private static int Double(int value)

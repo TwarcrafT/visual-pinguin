@@ -26,14 +26,14 @@ public sealed class GitIgnoreMatcher
 
     private GitIgnoreMatcher(string root)
     {
-        _root = Path.GetFullPath(root);
+        _root = string.IsNullOrWhiteSpace(root) ? string.Empty : Path.GetFullPath(root);
     }
 
     public static GitIgnoreMatcher Load(string root)
     {
+        if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
+            return new GitIgnoreMatcher(string.Empty);
         var matcher = new GitIgnoreMatcher(root);
-        if (!Directory.Exists(root))
-            return matcher;
 
         // Rules from the root .gitignore come first, then nested .gitignore files
         // (parents before children), so that deeper files can override parent rules.

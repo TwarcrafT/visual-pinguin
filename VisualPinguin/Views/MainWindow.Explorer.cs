@@ -15,7 +15,7 @@ namespace VisualPinguin.Views;
 public partial class MainWindow
 {
     // Solution Explorer state
-    private GitIgnoreMatcher _ignore = GitIgnoreMatcher.Load(Environment.CurrentDirectory);
+    private GitIgnoreMatcher _ignore = GitIgnoreMatcher.Load(string.Empty);
     private readonly HashSet<string> _expanded = new(StringComparer.Ordinal);
     private readonly List<TreeRow> _treeRows = new();
     private TreeRow? _selectedTreeRow;
@@ -364,11 +364,11 @@ public partial class MainWindow
         try
         {
             var root = _solution?.RootDirectory;
-            _ignore = GitIgnoreMatcher.Load(string.IsNullOrWhiteSpace(root) ? Environment.CurrentDirectory : root);
+            _ignore = string.IsNullOrWhiteSpace(root) ? GitIgnoreMatcher.Load(string.Empty) : GitIgnoreMatcher.Load(root);
         }
         catch
         {
-            _ignore = GitIgnoreMatcher.Load(Environment.CurrentDirectory);
+            _ignore = GitIgnoreMatcher.Load(string.Empty);
         }
     }
 

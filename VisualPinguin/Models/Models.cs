@@ -78,23 +78,23 @@ public sealed class ProjectInfo
         try
         {
             var binConfig = Path.Combine(Directory, "bin", configuration);
-            if (Directory.Exists(binConfig))
+            if (System.IO.Directory.Exists(binConfig))
             {
-                string? match = Directory.EnumerateFiles(binConfig, name, SearchOption.AllDirectories)
+                string? match = System.IO.Directory.EnumerateFiles(binConfig, name, SearchOption.AllDirectories)
                     .FirstOrDefault();
                 if (match != null) return match;
 
                 // Case-insensitive fallback (Linux).
-                match = Directory.EnumerateFiles(binConfig, "*.dll", SearchOption.AllDirectories)
+                match = System.IO.Directory.EnumerateFiles(binConfig, "*.dll", SearchOption.AllDirectories)
                     .FirstOrDefault(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase));
                 if (match != null) return match;
             }
 
             // Last resort: any bin/**/<name>.dll
             var bin = Path.Combine(Directory, "bin");
-            if (Directory.Exists(bin))
+            if (System.IO.Directory.Exists(bin))
             {
-                string? match = Directory.EnumerateFiles(bin, "*.dll", SearchOption.AllDirectories)
+                string? match = System.IO.Directory.EnumerateFiles(bin, "*.dll", SearchOption.AllDirectories)
                     .FirstOrDefault(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase));
                 if (match != null) return match;
             }

@@ -68,8 +68,43 @@ public sealed class ProjectInfo
     public bool HasAssembly(string name) =>
         References.Any(r => r.Kind == ReferenceKind.Assembly && r.Name.Equals(name, System.StringComparison.OrdinalIgnoreCase));
 
-    public string OutputDllPath(string configuration) =>
-        Path.Combine(Directory, "bin", configuration, TargetFramework, (string.IsNullOrWhiteSpace(AssemblyName) ? Name : AssemblyName) + ".dll");
+    public string OutputDllPath(string configuration)
+    {
+        var name = (string.IsNullOrWhiteSpace(AssemblyName) ? Name : AssemblyName) + ".dll";
+        var expected = Path.Combine(Directory, "bin", configuration, TargetFramework, name);
+        if (File.Exists(expected)) return expected;
+
+        // Fallback: custom OutputPath / AppendTargetFrameworkToOutputPath=false / casing differences.
+        try
+        {
+            var binConfig = Path.Combine(Directory, "bin", configuration);
+            if (Directory.Exists(binConfig))
+            {
+                string? match = Directory.EnumerateFiles(binConfig, name, SearchOption.AllDirectories)
+                    .FirstOrDefault();
+                if (match != null) return match;
+
+                // Case-insensitive fallback (Linux).
+                match = Directory.EnumerateFiles(binConfig, "*.dll", SearchOption.AllDirectories)
+                    .FirstOrDefault(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase));
+                if (match != null) return match;
+            }
+
+            // Last resort: any bin/**/<name>.dll
+            var bin = Path.Combine(Directory, "bin");
+            if (Directory.Exists(bin))
+            {
+                string? match = Directory.EnumerateFiles(bin, "*.dll", SearchOption.AllDirectories)
+                    .FirstOrDefault(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase));
+                if (match != null) return match;
+            }
+        }
+        catch
+        {
+        }
+
+        return expected;
+    }
 
     public string ConfigurationLabel => $"{TargetFramework} · {OutputType}";
 }

@@ -36,6 +36,9 @@ public partial class MainWindow : Window
     private SolutionInfo? _solution;
     private readonly List<EditorDocument> _documents = new();
     private readonly Dictionary<string, string> _docBuffers = new();
+    private readonly Dictionary<string, FileSystemWatcher> _fileWatchers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _suppressFileReloadUntil = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, CancellationTokenSource> _fileReloadCts = new(StringComparer.OrdinalIgnoreCase);
     private EditorDocument? _activeDoc;
     private readonly CompletionEngine _completionEngine = new();
     private SuggestionLearner? _learner;
@@ -140,6 +143,11 @@ public partial class MainWindow : Window
 
         AddHandler(KeyDownEvent, OnGlobalKeyDown, RoutingStrategies.Tunnel);
         Closing += OnWindowClosing;
+
+        Activated += async (_, _) =>
+        {
+            try { await CheckOpenDocumentsForExternalChangesAsync(); } catch { }
+        };
 
         Opened += async (_, _) =>
         {
@@ -1144,6 +1152,202 @@ public partial class MainWindow : Window
 
     private void WaitAndFocusEditor() => Dispatcher.UIThread.Post(() => _codeEditor.FocusEditor(), DispatcherPriority.Background);
 
+    // =====================================================================
+    // External file change detection
+    // =====================================================================
+
+    private void WatchDocumentFile(EditorDocument doc)
+    {
+        if (doc.IsUntitled || doc.IsStartPage || string.IsNullOrWhiteSpace(doc.FilePath)) return;
+        try
+        {
+            var full = Path.GetFullPath(doc.FilePath);
+            if (_fileWatchers.ContainsKey(full)) return;
+            var dir = Path.GetDirectoryName(full);
+            var name = Path.GetFileName(full);
+            if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(name) || !Directory.Exists(dir)) return;
+
+            var watcher = new FileSystemWatcher(dir, name)
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.CreationTime,
+                IncludeSubdirectories = false,
+                EnableRaisingEvents = true,
+            };
+
+            FileSystemEventHandler onChange = (_, e) => ScheduleExternalReload(full);
+            RenamedEventHandler onRename = (_, e) => ScheduleExternalReload(full);
+
+            watcher.Changed += onChange;
+            watcher.Created += onChange;
+            watcher.Deleted += onChange;
+            watcher.Renamed += onRename;
+            _fileWatchers[full] = watcher;
+        }
+        catch
+        {
+            // File watching is best-effort.
+        }
+    }
+
+    private void UnwatchDocumentFile(string? filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath)) return;
+        try
+        {
+            var full = Path.GetFullPath(filePath);
+            if (_fileReloadCts.TryGetValue(full, out var cts))
+            {
+                _fileReloadCts.Remove(full);
+                cts.Cancel();
+                cts.Dispose();
+            }
+            if (_fileWatchers.TryGetValue(full, out var watcher))
+            {
+                _fileWatchers.Remove(full);
+                watcher.EnableRaisingEvents = false;
+                watcher.Dispose();
+            }
+        }
+        catch { }
+    }
+
+    private void ScheduleExternalReload(string fullPath)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_fileReloadCts.TryGetValue(fullPath, out var old))
+            {
+                old.Cancel();
+                old.Dispose();
+            }
+            var cts = new CancellationTokenSource();
+            _fileReloadCts[fullPath] = cts;
+            _ = HandleExternalReloadDebouncedAsync(fullPath, cts.Token);
+        });
+    }
+
+    private async Task HandleExternalReloadDebouncedAsync(string fullPath, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(350, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (ct.IsCancellationRequested) return;
+        await ReloadDocumentFromDiskIfNeededAsync(fullPath);
+    }
+
+    private async Task ReloadDocumentFromDiskIfNeededAsync(string fullPath)
+    {
+        var doc = _documents.FirstOrDefault(d => !d.IsUntitled && !d.IsStartPage
+            && string.Equals(Path.GetFullPath(d.FilePath), fullPath, StringComparison.OrdinalIgnoreCase));
+        if (doc == null) return;
+
+        if (_suppressFileReloadUntil.TryGetValue(fullPath, out var until) && DateTime.UtcNow < until)
+            return;
+
+        if (!File.Exists(fullPath))
+        {
+            SetStatus($"File deleted on disk: {doc.Title}");
+            return;
+        }
+
+        string diskText;
+        try
+        {
+            diskText = await ReadFileTextWithRetryAsync(fullPath);
+        }
+        catch
+        {
+            return;
+        }
+
+        var currentSaved = doc.SavedText ?? string.Empty;
+        if (string.Equals(NormalizeLineEndings(diskText), NormalizeLineEndings(currentSaved), StringComparison.Ordinal))
+            return;
+
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            // Re-check after async read.
+            if (!_documents.Contains(doc)) return;
+            var currentSaved = doc.SavedText ?? string.Empty;
+            if (string.Equals(NormalizeLineEndings(diskText), NormalizeLineEndings(currentSaved), StringComparison.Ordinal))
+                return;
+
+            doc.SavedText = diskText;
+            doc.OriginalText = diskText;
+
+            if (!doc.IsDirty)
+            {
+                _docBuffers[doc.Id] = diskText;
+                if (ReferenceEquals(doc, _activeDoc))
+                {
+                    var caret = _codeEditor.CaretOffset;
+                    var bps = GetBreakpointsForFile(doc.FilePath).Select(b => (b.Line, b.Enabled));
+                    int? debugLine = null;
+                    if (_isPaused && _debugLocationLine != null && !string.IsNullOrEmpty(_debugLocationFile)
+                        && string.Equals(Path.GetFullPath(_debugLocationFile), Path.GetFullPath(doc.FilePath), StringComparison.OrdinalIgnoreCase))
+                        debugLine = _debugLocationLine;
+                    _codeEditor.LoadDocument(doc.FilePath, diskText, _completionEngine, _learner, _settings, bps, debugLine);
+                    _codeEditor.CaretOffset = Math.Min(caret, _codeEditor.TextLength);
+                }
+                doc.IsDirty = false;
+                RebuildTabs();
+                SetStatus($"Updated from disk: {doc.Title}");
+                _ = ResetCompletionAsync();
+            }
+            else
+            {
+                // Keep user's unsaved edits but remember the new disk baseline for future comparisons.
+                SetStatus($"External change detected (unsaved local edits kept): {doc.Title}");
+            }
+        });
+    }
+
+    private static string NormalizeLineEndings(string text) => text.Replace("\r\n", "\n");
+
+    private static async Task<string> ReadFileTextWithRetryAsync(string path)
+    {
+        Exception? last = null;
+        for (int i = 0; i < 4; i++)
+        {
+            try
+            {
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using var sr = new StreamReader(fs);
+                return await sr.ReadToEndAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                last = ex;
+                await Task.Delay(80);
+            }
+        }
+        throw last ?? new IOException("Failed to read file.");
+    }
+
+    private async Task CheckOpenDocumentsForExternalChangesAsync()
+    {
+        var docs = _documents.Where(d => !d.IsUntitled && !d.IsStartPage && !string.IsNullOrWhiteSpace(d.FilePath)).ToList();
+        foreach (var doc in docs)
+        {
+            try
+            {
+                await ReloadDocumentFromDiskIfNeededAsync(Path.GetFullPath(doc.FilePath));
+            }
+            catch { }
+        }
+    }
+
+    private void SuppressNextFileReload(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath)) return;
+        _suppressFileReloadUntil[Path.GetFullPath(filePath)] = DateTime.UtcNow.AddSeconds(1.5);
+    }
+
     private async Task<bool> OpenFileAsync(string path, int? line = null, int? column = null, bool activate = true)
     {
         try
@@ -1152,8 +1356,10 @@ public partial class MainWindow : Window
             var existing = _documents.FirstOrDefault(d => !d.IsUntitled && !d.IsStartPage && string.Equals(d.FilePath, path, StringComparison.OrdinalIgnoreCase));
             if (existing != null)
             {
+                WatchDocumentFile(existing);
                 if (activate) ActivateDocument(existing);
                 if (line != null) { _codeEditor.GoToLine(line.Value, column ?? 1); }
+                _ = ReloadDocumentFromDiskIfNeededAsync(Path.GetFullPath(path));
                 return true;
             }
             if (!File.Exists(path)) return false;
@@ -1174,6 +1380,7 @@ public partial class MainWindow : Window
             };
             _documents.Add(doc);
             _docBuffers[doc.Id] = text;
+            WatchDocumentFile(doc);
             if (activate) ActivateDocument(doc);
             if (line != null) _codeEditor.GoToLine(line.Value, column ?? 1);
             return true;
@@ -1219,6 +1426,7 @@ public partial class MainWindow : Window
                     var newDoc = new EditorDocument { FilePath = picked, Title = Path.GetFileName(picked), OriginalText = text, SavedText = text, IsDirty = false };
                     _documents.Add(newDoc);
                     _docBuffers[newDoc.Id] = text;
+                    WatchDocumentFile(newDoc);
                     ActivateDocument(newDoc);
                     await AfterFileSavedAsync(newDoc, isNewFile: true);
                     return true;
@@ -1262,6 +1470,7 @@ public partial class MainWindow : Window
         {
             var dir = Path.GetDirectoryName(doc.FilePath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            SuppressNextFileReload(doc.FilePath);
             await File.WriteAllTextAsync(doc.FilePath, text);
             doc.SavedText = text;
             doc.OriginalText = text;
@@ -1284,11 +1493,13 @@ public partial class MainWindow : Window
         {
             var dir = Path.GetDirectoryName(doc.FilePath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            SuppressNextFileReload(doc.FilePath);
             await File.WriteAllTextAsync(doc.FilePath, text);
             doc.SavedText = text;
             doc.OriginalText = text;
             doc.IsDirty = false;
             _docBuffers[doc.Id] = text;
+            WatchDocumentFile(doc);
             await AfterFileSavedAsync(doc, isNewFile);
             return true;
         }
@@ -1301,6 +1512,7 @@ public partial class MainWindow : Window
 
     private async Task AfterFileSavedAsync(EditorDocument doc, bool isNewFile)
     {
+        WatchDocumentFile(doc);
         if (ReferenceEquals(doc, _activeDoc))
         {
             _codeEditor.RecordLearning(_codeEditor.Text);
@@ -1590,6 +1802,7 @@ public partial class MainWindow : Window
     private async Task LoadSolutionIntoIdeAsync(SolutionInfo sol, string recentPath, bool openEntryFile)
     {
         _solution = sol;
+        foreach (var d in _documents) UnwatchDocumentFile(d.FilePath);
         _documents.Clear();
         _docBuffers.Clear();
         _activeDoc = null;

@@ -52,6 +52,14 @@ public sealed class CodeEditor : UserControl
     public bool CanUndo => Editor.CanUndo;
     public bool CanRedo => Editor.CanRedo;
 
+    public int CaretOffset
+    {
+        get => Editor.CaretOffset;
+        set => Editor.CaretOffset = Math.Clamp(value, 0, Editor.Document?.TextLength ?? 0);
+    }
+
+    public int TextLength => Editor.Document?.TextLength ?? 0;
+
     public event Action? ContentChanged;
     public event Action<int, int>? CaretChanged;
     public event Action<int>? ToggleBreakpointRequested;
